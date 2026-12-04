@@ -5,7 +5,7 @@ FROM python:${PYTHON_VERSION}
 ENV PYTHONDONTWRITEBYTECODE 1
 ENV PYTHONUNBUFFERED 1
 
-# install psycopg2 dependencies.
+# Install PostgreSQL build dependencies.
 RUN apt-get update && apt-get install -y \
     libpq-dev \
     gcc \
@@ -22,9 +22,10 @@ RUN set -ex && \
     rm -rf /root/.cache/
 COPY . /code
 
-ENV SECRET_KEY "6COw6wBBTAwMf80t0mvBpo4kLlvfGDZXJiqKEuRZ4cpL52ecqh"
-RUN python core/manage.py collectstatic --noinput
+WORKDIR /code/core
+
+RUN SECRET_KEY=build-only-not-for-runtime python manage.py collectstatic --noinput
 
 EXPOSE 8000
 
-CMD ["gunicorn","--bind",":8000","--workers","2","--worker-class","uvicorn.workers.UvicornWorker","core.asgi"]
+CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT:-8000} --workers 2 --worker-class uvicorn.workers.UvicornWorker core.asgi:application"]

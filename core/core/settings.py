@@ -3,16 +3,27 @@ import dj_database_url
 from pathlib import Path
 from datetime import timedelta
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv('SECRET_KEY')
+DEBUG = os.getenv(
+    'DEBUG',
+    'False' if os.getenv('DYNO') else 'True',
+).lower() in {'true', '1', 'yes'}
 
-DEBUG = os.getenv('DEBUG', 'True') == 'True'
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured('Set SECRET_KEY in the environment when DEBUG is disabled.')
+    SECRET_KEY = 'local-development-only-insecure-secret-key'
 
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost 127.0.0.1").split(" ")
+ALLOWED_HOSTS = os.getenv(
+    "ALLOWED_HOSTS",
+    "localhost 127.0.0.1",
+).replace(",", " ").split()
 
 env_origins = os.getenv("CORS_ALLOWED", "http://localhost:8000").split(" ")
 env_origins = [origin.strip() for origin in env_origins if origin.strip()]
