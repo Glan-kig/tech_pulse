@@ -1,6 +1,11 @@
+import logging
+
 from django.core.mail import send_mail
 from django.conf import settings
 from .models import Contact
+
+logger = logging.getLogger(__name__)
+
 
 def send_contact_email_task(contact_id):
     """Tâche exécutée en arrière-plan par le worker Django-Q"""
@@ -18,9 +23,9 @@ def send_contact_email_task(contact_id):
         )
         print(f"[ASYNC TASK SUCCESS] E-mail envoyé pour le contact ID: {contact_id}")
     except Contact.DoesNotExist:
-        print(f"[ASYNC TASK ERROR] Contact ID {contact_id} introuvable.")
-    except Exception as e:
-        print(f"[ASYNC TASK SMTP ERROR] : {e}")
+        logger.warning("Contact ID %s introuvable lors de l'envoi de l'e-mail.", contact_id)
+    except Exception:
+        logger.exception("Erreur SMTP lors de l'envoi de l'e-mail pour le contact ID %s.", contact_id)
 
 
 def send_welcome_email_task(user_id):
@@ -96,5 +101,5 @@ def send_welcome_email_task(user_id):
             )
 
             print(f"[ASYNC TASK SUCCESS] Mail de bienvenue envoyé à {user.email}")
-    except Exception as e:
-        print(f"[ASYNC TASK WELCOME ERROR] : {e}")
+    except Exception:
+        logger.exception("Erreur lors de l'envoi de l'e-mail de bienvenue pour l'utilisateur ID %s.", user_id)

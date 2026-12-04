@@ -2,7 +2,9 @@ from rest_framework import viewsets, permissions, status, generics
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
-from django_q.tasks import async_task
+#from django_q.tasks import async_task
+from django.db import transaction
+from .email_background import run_email_in_background
 from django.db.models import Q
 from .models import (
     Article, Category, Comment, 
@@ -89,4 +91,7 @@ class ContactCreateView(generics.CreateAPIView):
 
     def perform_create(self, serializer):
         contact = serializer.save()
-        async_task(send_contact_email_task, contact.id)
+        #async_task(send_contact_email_task, contact.id)
+        transaction.on_commit(
+            lambda: run_email_in_background(send_contact_email_task, contact.id)
+        )
