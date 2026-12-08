@@ -25,19 +25,29 @@ ALLOWED_HOSTS = os.getenv(
     "localhost 127.0.0.1",
 ).replace(",", " ").split()
 
-env_origins = os.getenv("CORS_ALLOWED", "http://localhost:8000").split(" ")
-env_origins = [origin.strip() for origin in env_origins if origin.strip()]
+def split_origins(value, default):
+    return [
+        origin.strip().rstrip("/")
+        for origin in os.getenv(value, default).replace(",", " ").split()
+        if origin.strip()
+    ]
 
-host_origins = os.getenv("THIS_HOST", "http://localhost:8000").split(" ")
-host_origins = [host.strip() for host in host_origins if host.strip()]
+
+env_origins = split_origins("CORS_ALLOWED", "http://localhost:8000")
+host_origins = split_origins("THIS_HOST", "http://localhost:8000")
 
 CSRF_TRUSTED_ORIGINS = [
-    'https://techpulse-w97t.onrender.com',
+    'https://rocky-peak-96422-f17577edd0d1.herokuapp.com',
     'http://localhost:3000',
     'http://127.0.0.1:3000',
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ] + host_origins + env_origins
+
+HOST_FRONT = os.getenv(
+    "HOST_FRONT",
+    os.getenv("FRONTEND_URL", "https://tech-pulse-front.glenkig40.workers.dev"),
+).rstrip("/")
 
 # Application definition
 INSTALLED_APPS = [
@@ -213,13 +223,19 @@ LOGOUT_REDIRECT_URL = 'home'
 # Email settings
 EMAIL_TIMEOUT = 60
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.gmail.com'
-EMAIL_PORT = 465
-EMAIL_USE_TLS = False
-EMAIL_USE_SSL = True
+EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp-relay.brevo.com')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() in {'true', '1', 'yes'}
+EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() in {'true', '1', 'yes'}
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD')
-DEFAULT_FROM_EMAIL = f"TechPulse <{EMAIL_HOST_USER}>"
+EMAIL_FROM_NAME = os.environ.get('EMAIL_FROM_NAME', 'TechPulse')
+EMAIL_FROM_ADDRESS = os.environ.get('EMAIL_FROM_ADDRESS') or EMAIL_HOST_USER
+DEFAULT_FROM_EMAIL = (
+    f"{EMAIL_FROM_NAME} <{EMAIL_FROM_ADDRESS}>"
+    if EMAIL_FROM_ADDRESS
+    else EMAIL_FROM_NAME
+)
 
 # Provider Google
 SOCIALACCOUNT_PROVIDERS = {

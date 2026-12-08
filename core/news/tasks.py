@@ -1,6 +1,7 @@
 import logging
+from html import escape
 
-from django.core.mail import send_mail
+from django.core.mail import EmailMessage, send_mail
 from django.conf import settings
 from .models import Contact
 
@@ -35,10 +36,20 @@ def send_welcome_email_task(user_id):
         user = User.objects.get(id=user_id)
         if user.email:
             subject = "Bienvenue sur TechPulse !"
-            message = f"Bonjour {user.username}, bienvenue sur TechPulse !"
+            username = escape(str(user.username))
+            message = (
+                f"Bonjour {user.username},\n\n"
+                "Bienvenue sur TechPulse ! Votre compte est maintenant actif.\n"
+                "Vous pouvez retrouver le flux, vos articles favoris et la communauté depuis le lien suivant :\n"
+            )
 
-            host_list = getattr(settings, 'THIS_HOST', [])
-            host_url = host_list[0] if host_list and host_list[0] else 'https://techpulse-w97t.onrender.com'
+            raw_host_url = getattr(
+                settings,
+                'HOST_FRONT',
+                'https://tech-pulse-front.glenkig40.workers.dev',
+            ).rstrip('/')
+            message = f"{message}{raw_host_url}\n"
+            host_url = escape(str(raw_host_url), quote=True)
                     
             html_message = f"""
                     <div style="background-color: #0b0e14; padding: 35px 20px; min-height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
@@ -54,7 +65,7 @@ def send_welcome_email_task(user_id):
                             <tr>
                                 <td style="padding: 30px 35px 25px 35px;">
                                     <p style="color: #ffffff; font-size: 16px; font-weight: 600; margin-top: 0; margin-bottom: 16px;">
-                                        Bonjour <span style="color: #38bdf8;">{user.username}</span>,</p>
+                                                Bonjour <span style="color: #38bdf8;">{username}</span>,</p>
                                     <p style="color: #94a3b8; font-size: 14px; line-height: 1.6; margin-bottom: 16px;">
                                         Toute l'équipe est ravie de vous compter parmi les membres du réseau <strong style="color: #e2e8f0;">TechPulse</strong>. Votre session a été synchronisée et sécurisée avec succès.
                                     </p>
@@ -89,16 +100,19 @@ def send_welcome_email_task(user_id):
                     </div>
                     """
                     
-            recipient_list = [user.email]
-
-            send_mail(
+            email = EmailMessage(
                 subject=subject,
-                message=message,
+                body=message,
                 from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=recipient_list,
-                html_message=html_message,
-                fail_silently=False
+                to=[user.email],
             )
+            email.reply_to = [settings.EMAIL_FROM_ADDRESS] if getattr(settings, 'EMAIL_FROM_ADDRESS', None) else None
+            email.extra_headers = {
+                'X-Auto-Response-Suppress': 'All',
+                'Auto-Submitted': 'auto-generated',
+            }
+            email.attach_alternative(html_message, 'text/html')
+            email.send(fail_silently=False)
 
             print(f"[ASYNC TASK SUCCESS] Mail de bienvenue envoyé à {user.email}")
     except Exception:
