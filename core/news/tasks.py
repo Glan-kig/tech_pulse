@@ -1,7 +1,7 @@
 import logging
 from html import escape
 
-from django.core.mail import EmailMessage, send_mail
+from django.core.mail import EmailMultiAlternatives, send_mail
 from django.conf import settings
 from .models import Contact
 
@@ -100,7 +100,7 @@ def send_welcome_email_task(user_id):
                     </div>
                     """
                     
-            email = EmailMessage(
+            email = EmailMultiAlternatives(
                 subject=subject,
                 body=message,
                 from_email=settings.DEFAULT_FROM_EMAIL,
