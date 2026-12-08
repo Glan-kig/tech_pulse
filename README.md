@@ -34,6 +34,8 @@ Heroku (Settings > Config Vars) :
 - `EMAIL_FROM_NAME` : nom affiché de l’expéditeur.
 - `EMAIL_FROM_ADDRESS` : adresse d’expéditeur vérifiée ; par défaut,
   `EMAIL_HOST_USER`.
+- `CONTACT_EMAIL_RECIPIENT` : adresse qui reçoit les messages du formulaire
+  de contact ; par défaut, la valeur de `EMAIL_FROM_ADDRESS`.
 
 Les variables `CORS_ALLOWED` et `THIS_HOST` acceptent des origines séparées par
 des espaces. `ALLOWED_HOSTS` accepte des noms séparés par des espaces ou des

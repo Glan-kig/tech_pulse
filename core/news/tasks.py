@@ -19,7 +19,7 @@ def send_contact_email_task(contact_id):
             subject=subject,
             message=message_body,
             from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[settings.EMAIL_HOST_USER],
+            recipient_list=[settings.CONTACT_EMAIL_RECIPIENT],
             fail_silently=False,
         )
         print(f"[ASYNC TASK SUCCESS] E-mail envoyé pour le contact ID: {contact_id}")
