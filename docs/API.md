@@ -94,11 +94,30 @@ Réponses de `favorite` : `201 {"status": "favorited"}` ou `200 {"status": "unfa
 | DELETE | `/api/comments/{id}/` | Oui | Supprimer |
 | POST | `/api/comments/{id}/like/` | Oui | Ajoute ou retire un like (bascule) |
 
-Création :
+Paramètres de `GET /api/comments/` :
+
+| Paramètre | Description |
+|---|---|
+| `article` | Filtre les commentaires par id d'article |
+| `page` | Page de résultats |
+
+Créer un commentaire principal (sans `parent`) :
 
 ```json
 { "article": 1, "content": "Super article" }
 ```
+
+Répondre à un commentaire :
+
+```json
+{ "article": 1, "parent": 12, "content": "Je suis d'accord !" }
+```
+
+Pour répondre à une réponse, envoyez son id dans `parent` de la même façon. Les échanges peuvent ainsi continuer à plusieurs niveaux. `parent` doit toujours appartenir au même article. L'auteur est déterminé par le compte authentifié.
+
+La liste renvoyée par `GET /api/comments/` reste plate : chaque objet contient l'id de son parent, ou `null` pour un commentaire principal. Le client peut reconstruire l'arborescence à partir de ces ids. Par exemple, si le commentaire `12` répond au commentaire `1`, une réponse à `12` aura `"parent": 12`.
+
+Lorsqu'une réponse est créée, un email est envoyé en arrière-plan à l'auteur du commentaire parent, si celui-ci a une adresse email. Aucun email n'est envoyé si l'utilisateur répond à son propre commentaire.
 
 Objet commentaire :
 
@@ -106,6 +125,7 @@ Objet commentaire :
 {
   "id": 1,
   "article": 1,
+  "parent": null,
   "author": "alice",
   "content": "Super article",
   "created_at": "2026-10-17T14:30:00Z",
@@ -113,6 +133,8 @@ Objet commentaire :
   "is_liked": false
 }
 ```
+
+Pour une réponse, `parent` contient l'id du commentaire visé, qu'il soit principal ou déjà une réponse. Une création réussie renvoie `201`; une référence à un commentaire d'un autre article ou une modification qui créerait une boucle dans la discussion renvoie `400`.
 
 Réponses de `like` : `201 {"status": "liked", "likes_count": n}` ou `200 {"status": "unliked", "likes_count": n}`.
 
