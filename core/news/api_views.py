@@ -15,7 +15,7 @@ from .serializers import (
     CommentSerializer, FavoriteSerializer,
     ContactSerializer
 )
-from .tasks import send_contact_email_task
+from .tasks import send_comment_reply_email_task, send_contact_email_task
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Category.objects.all()
@@ -63,8 +63,22 @@ class CommentViewSet(viewsets.ModelViewSet):
     serializer_class = CommentSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
+    def get_queryset(self):
+        queryset = Comment.objects.select_related('author', 'parent').order_by('-created_at')
+        article_id = self.request.query_params.get('article')
+        if article_id:
+            queryset = queryset.filter(article_id=article_id)
+        return queryset
+
     def perform_create(self, serializer):
-        serializer.save(author=self.request.user)
+        comment = serializer.save(author=self.request.user)
+        if comment.parent_id and comment.parent.author_id != comment.author_id:
+            transaction.on_commit(
+                lambda: run_email_in_background(
+                    send_comment_reply_email_task,
+                    comment.pk,
+                )
+            )
 
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def like(self, request, pk=None):

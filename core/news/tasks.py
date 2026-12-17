@@ -3,7 +3,7 @@ from html import escape
 
 from django.core.mail import EmailMultiAlternatives, send_mail
 from django.conf import settings
-from .models import Contact
+from .models import Comment, Contact
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +27,43 @@ def send_contact_email_task(contact_id):
         logger.warning("Contact ID %s introuvable lors de l'envoi de l'e-mail.", contact_id)
     except Exception:
         logger.exception("Erreur SMTP lors de l'envoi de l'e-mail pour le contact ID %s.", contact_id)
+
+
+def send_comment_reply_email_task(comment_id):
+    """Notifie l'auteur d'un commentaire lorsqu'il reçoit une réponse."""
+    try:
+        reply = Comment.objects.select_related(
+            'article', 'author', 'parent__author'
+        ).get(pk=comment_id)
+        if not reply.parent_id:
+            return
+
+        recipient = reply.parent.author
+        if not recipient.email or recipient.pk == reply.author_id:
+            return
+
+        send_mail(
+            subject=f"Nouvelle réponse à votre commentaire sur {reply.article.title}",
+            message=(
+                f"Bonjour {recipient.username},\n\n"
+                f"{reply.author.username} a répondu à votre commentaire sur "
+                f'"{reply.article.title}" :\n\n{reply.content}\n\n'
+                "Consultez l'article pour voir la discussion."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[recipient.email],
+            fail_silently=False,
+        )
+    except Comment.DoesNotExist:
+        logger.warning(
+            "Commentaire réponse ID %s introuvable lors de l'envoi de l'e-mail.",
+            comment_id,
+        )
+    except Exception:
+        logger.exception(
+            "Erreur SMTP lors de l'envoi de l'e-mail pour la réponse ID %s.",
+            comment_id,
+        )
 
 
 def send_welcome_email_task(user_id):

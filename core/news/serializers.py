@@ -28,12 +28,43 @@ class SourceSerializer(serializers.ModelSerializer):
 
 class CommentSerializer(serializers.ModelSerializer):
     author = serializers.ReadOnlyField(source='author.username')
+    parent = serializers.PrimaryKeyRelatedField(
+        queryset=Comment.objects.all(),
+        required=False,
+        allow_null=True,
+    )
     likes_count = serializers.SerializerMethodField()
     is_liked = serializers.SerializerMethodField()
 
     class Meta:
         model = Comment
-        fields = ['id', 'article', 'author', 'content', 'created_at', 'likes_count', 'is_liked']
+        fields = ['id', 'article', 'parent', 'author', 'content', 'created_at', 'likes_count', 'is_liked']
+
+    def validate(self, attrs):
+        article = attrs.get('article', getattr(self.instance, 'article', None))
+        parent = attrs.get('parent', getattr(self.instance, 'parent', None))
+
+        if parent:
+            if article is not None and parent.article_id != article.pk:
+                raise serializers.ValidationError({
+                    'parent': "Le commentaire parent doit appartenir au même article."
+                })
+
+            ancestor = parent
+            visited_ancestors = set()
+            while ancestor is not None:
+                if ancestor.pk == getattr(self.instance, 'pk', None):
+                    raise serializers.ValidationError({
+                        'parent': 'Cette modification créerait une boucle dans la discussion.'
+                    })
+                if ancestor.pk in visited_ancestors:
+                    raise serializers.ValidationError({
+                        'parent': 'La discussion contient déjà une boucle.'
+                    })
+                visited_ancestors.add(ancestor.pk)
+                ancestor = ancestor.parent
+
+        return attrs
 
     def get_likes_count(self, obj):
         return obj.likes.count()
